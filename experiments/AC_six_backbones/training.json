@@ -1,0 +1,40 @@
+{
+  "deep_training": {
+    "batch_size": 16,
+    "max_epochs": 150,
+    "patience": 25,
+    "learning_rate": 0.001,
+    "finetune_learning_rate": 0.0003,
+    "weight_decay": 0.0001,
+    "min_delta": 0.0001,
+    "num_workers": 0
+  },
+  "normalization": {
+    "mode": "train_channel_standardization",
+    "epsilon": 1e-06,
+    "transfer_reference": "ME_source"
+  },
+  "split_seed": 20260814,
+  "runs": {
+    "MI": [
+      "R04",
+      "R08",
+      "R12"
+    ],
+    "ME": [
+      "R03",
+      "R07",
+      "R11"
+    ]
+  },
+  "event_labels": {
+    "T1": 0,
+    "T2": 1
+  },
+  "sampling_rate": 160,
+  "input_interval_seconds": [
+    0.0,
+    4.0
+  ],
+  "input_samples": 640
+}

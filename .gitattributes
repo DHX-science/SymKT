@@ -1,0 +1,3 @@
+* text=auto
+experiments/lajtos_trial/src/eegmmidb_within/*.py -text
+experiments/lajtos_trial/reference/*.py -text

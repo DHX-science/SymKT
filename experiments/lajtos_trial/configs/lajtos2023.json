@@ -1,0 +1,127 @@
+{
+  "deep_training": {
+    "batch_size": 16,
+    "max_epochs": 150,
+    "patience": 25,
+    "learning_rate": 0.001,
+    "finetune_learning_rate": 0.0003,
+    "weight_decay": 0.0001,
+    "min_delta": 0.0001,
+    "num_workers": 0
+  },
+  "normalization": {
+    "mode": "train_channel_standardization",
+    "epsilon": 1e-06,
+    "transfer_reference": "ME_source"
+  },
+  "domain_adaptation": {
+    "source_classification_weight": 0.5,
+    "dann_weight_candidates": [
+      0.1,
+      0.5,
+      1.0
+    ],
+    "dann_hidden_units": [
+      128,
+      64
+    ],
+    "dann_dropout": 0.5,
+    "dann_schedule_gamma": 10.0,
+    "coral_weight_candidates": [
+      1.0
+    ]
+  },
+  "modern_domain_adaptation": {
+    "source_classification_weight": 0.5,
+    "cdan_weight_candidates": [
+      0.1,
+      0.5,
+      1.0
+    ],
+    "domain_hidden_units": [
+      128,
+      64
+    ],
+    "domain_dropout": 0.5,
+    "schedule_gamma": 10.0
+  },
+  "validation_fraction": 0.1,
+  "low_budget_epoch_selection": {
+    "maximum_mi_fraction": 0.4,
+    "inner_folds": 3,
+    "inner_folds_by_fraction": {
+      "mi_020": 3,
+      "mi_040": 3
+    },
+    "epoch_aggregation": "median_best_epoch"
+  },
+  "split_seed": 20260814,
+  "protocol_version": "lajtos2023-within-v1-20261009",
+  "backbones": [
+    "eegnet",
+    "eegconformer",
+    "eegnex",
+    "eegtcnet",
+    "atcnet",
+    "msvtnet"
+  ],
+  "kinds": [
+    "mi_only",
+    "me_finetune",
+    "me_joint",
+    "deep_coral",
+    "dann",
+    "cdan",
+    "v53v11"
+  ],
+  "fractions": [
+    0.25,
+    0.5,
+    0.75,
+    1.0
+  ],
+  "subjects": [
+    "P001",
+    "P002",
+    "P003",
+    "P004",
+    "P005",
+    "P006",
+    "P007",
+    "P008",
+    "P009",
+    "P010",
+    "P011",
+    "P012",
+    "P013",
+    "P014",
+    "P015",
+    "P016",
+    "P017",
+    "P018",
+    "P019",
+    "P020",
+    "P021",
+    "P022",
+    "P023",
+    "P024",
+    "P025",
+    "P026",
+    "P027",
+    "P028",
+    "P029",
+    "P030",
+    "P031"
+  ],
+  "expected_subject_count": 31,
+  "outer_folds": 5,
+  "excluded_subjects": [],
+  "data_root": "data/lajtos2023",
+  "output_root": "artifacts/lajtos2023_within",
+  "evaluation_role": "exploratory_external_validation",
+  "confirmatory_claims_allowed": false,
+  "input_samples": 640,
+  "sampling_rate": 160,
+  "session": "all_available_runs",
+  "input_channels": 30
+}

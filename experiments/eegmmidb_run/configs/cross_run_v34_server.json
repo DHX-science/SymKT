@@ -1,0 +1,228 @@
+{
+  "protocol_version": "1.0.0-modern-backbones-sacre-cal-cross-run-v2",
+  "evaluation_role": "development",
+  "outcome_exposure": {
+    "status": "exposed",
+    "scope": "Development cross-run evaluation of complete EEGNet V34 plus registered baselines",
+    "confirmatory_claims_allowed": false
+  },
+  "data_root": "data/eegmmidb",
+  "excluded_subjects": [
+    "S088",
+    "S089",
+    "S092",
+    "S100",
+    "S104"
+  ],
+  "runs": {
+    "ME": [
+      "R03",
+      "R07",
+      "R11"
+    ],
+    "MI": [
+      "R04",
+      "R08",
+      "R12"
+    ]
+  },
+  "event_labels": {
+    "T1": 0,
+    "T2": 1
+  },
+  "label_names": {
+    "0": "left_fist",
+    "1": "right_fist"
+  },
+  "sampling_rate": 160,
+  "input_interval_seconds": [
+    0.0,
+    4.0
+  ],
+  "input_samples": 640,
+  "mi_fractions": [
+    0.2,
+    0.4,
+    0.6,
+    0.8,
+    1.0
+  ],
+  "heldout_unit": "complete_MI_run",
+  "heldout_folds": {
+    "0": "R04",
+    "1": "R08",
+    "2": "R12"
+  },
+  "support_selection": "run_balanced_class_stratified_random_selection_from_the_other_two_MI_runs",
+  "support_selection_seed": 20261102,
+  "normalization": {
+    "mode": "train_channel_standardization",
+    "transfer_reference": "ME_source",
+    "epsilon": 1e-06,
+    "test_run_used": false
+  },
+  "batch_size": 16,
+  "methods": [
+    "eegnet_v53_private_even_v34",
+    "eegnet_me_finetune",
+    "eegnet_me_joint",
+    "eegnet_dann",
+    "eegnet_deep_coral",
+    "eegnet_cdan",
+    "eegnet_ea",
+    "eegnet_mi_only"
+  ],
+  "outer_test_used_for_fitting": false,
+  "confirmatory_claims_allowed": false,
+  "expected_subject_count": 104,
+  "included_subjects": [
+    "S001",
+    "S002",
+    "S003",
+    "S004",
+    "S005",
+    "S006",
+    "S007",
+    "S008",
+    "S009",
+    "S010",
+    "S011",
+    "S012",
+    "S013",
+    "S014",
+    "S015",
+    "S016",
+    "S017",
+    "S018",
+    "S019",
+    "S020",
+    "S021",
+    "S022",
+    "S023",
+    "S024",
+    "S025",
+    "S026",
+    "S027",
+    "S028",
+    "S029",
+    "S030",
+    "S031",
+    "S032",
+    "S033",
+    "S034",
+    "S035",
+    "S036",
+    "S037",
+    "S038",
+    "S039",
+    "S040",
+    "S041",
+    "S042",
+    "S043",
+    "S044",
+    "S045",
+    "S046",
+    "S047",
+    "S048",
+    "S049",
+    "S050",
+    "S051",
+    "S052",
+    "S053",
+    "S054",
+    "S055",
+    "S056",
+    "S057",
+    "S058",
+    "S059",
+    "S060",
+    "S061",
+    "S062",
+    "S063",
+    "S064",
+    "S065",
+    "S066",
+    "S067",
+    "S068",
+    "S069",
+    "S070",
+    "S071",
+    "S072",
+    "S073",
+    "S074",
+    "S075",
+    "S076",
+    "S077",
+    "S078",
+    "S079",
+    "S080",
+    "S081",
+    "S082",
+    "S083",
+    "S084",
+    "S085",
+    "S086",
+    "S087",
+    "S090",
+    "S091",
+    "S093",
+    "S094",
+    "S095",
+    "S096",
+    "S097",
+    "S098",
+    "S099",
+    "S101",
+    "S102",
+    "S103",
+    "S105",
+    "S106",
+    "S107",
+    "S108",
+    "S109"
+  ],
+  "training_seed": 20261102,
+  "deep_training": {
+    "batch_size": 16,
+    "max_epochs": 150,
+    "patience": 25,
+    "learning_rate": 0.001,
+    "finetune_learning_rate": 0.0003,
+    "weight_decay": 0.0001,
+    "min_delta": 0.0001,
+    "num_workers": 0
+  },
+  "domain_adaptation": {
+    "source_classification_weight": 0.5,
+    "coral_weight_candidates": [
+      1.0
+    ],
+    "dann_weight_candidates": [
+      0.1,
+      0.5,
+      1.0
+    ],
+    "dann_hidden_units": [
+      128,
+      64
+    ],
+    "dann_dropout": 0.5,
+    "dann_schedule_gamma": 10.0
+  },
+  "modern_domain_adaptation": {
+    "source_classification_weight": 0.5,
+    "cdan_weight_candidates": [
+      0.1,
+      0.5,
+      1.0
+    ],
+    "domain_hidden_units": [
+      128,
+      64
+    ],
+    "domain_dropout": 0.5,
+    "schedule_gamma": 10.0
+  },
+  "checkpoint_root_note": "Use the existing EEGNet ME checkpoint root; typical server path: eegnet_modern_protocol_server_20261010\\artifacts\\eegnet_modern_protocol"
+}
+
