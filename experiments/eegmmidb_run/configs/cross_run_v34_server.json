@@ -3,7 +3,7 @@
   "evaluation_role": "development",
   "outcome_exposure": {
     "status": "exposed",
-    "scope": "Development cross-run evaluation of complete EEGNet V34 plus registered baselines",
+    "scope": "Cross-run evaluation of SymKT with EEGNet plus registered baselines",
     "confirmatory_claims_allowed": false
   },
   "data_root": "data/eegmmidb",
@@ -63,7 +63,7 @@
   },
   "batch_size": 16,
   "methods": [
-    "eegnet_v53_private_even_v34",
+    "SymKT",
     "eegnet_me_finetune",
     "eegnet_me_joint",
     "eegnet_dann",
