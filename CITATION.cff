@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite the SymKT manuscript and the code release."
-title: "Symmetry-Structured Kernel Transfer for Few-Trial Calibration of EEG Motor-Intention Decoding"
+title: "SymKT for Few-Trial EEG Motor Imagery Decoding via Symmetry-Structured Kernel Transfer"
 type: software
-version: 0.1.0
+version: 0.2.0
 license: MIT
 authors:
   - family-names: Ding

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symkt"
-version = "0.1.0"
+version = "0.2.0"
 description = "Symmetry-structured kernel transfer for few-trial EEG calibration"
 readme = "README.md"
 license = {file = "LICENSE"}
@@ -24,3 +24,4 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]

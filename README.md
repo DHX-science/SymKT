@@ -1,8 +1,8 @@
 # SymKT
 
-**Symmetry-Structured Kernel Transfer for Few-Trial Calibration of EEG Motor-Intention Decoding**
+**SymKT for Few-Trial EEG Motor Imagery Decoding via Symmetry-Structured Kernel Transfer**
 
-Research code accompanying the SymKT manuscript by Haoxiang Ding and Ke Liu. SymKT adapts a source-trained EEG encoder using a small labeled target calibration set. It uses paired original and channel-reflected representations, a label-permutation-aware kernel readout, and a margin-gated target residual.
+Research code accompanying the SymKT manuscript by Haoxiang Ding and Ke Liu. SymKT keeps the source-trained EEG encoder frozen and fits a classifier using labeled source trials and a small target calibration set. It uses paired original and channel-reflected representations, a label-permutation-aware kernel readout, and a margin-gated target residual.
 
 ## Quick start
 
@@ -41,7 +41,7 @@ The roughly 20% frozen-EEGNet ablation also covers the supplementary strict Lajt
 
 ## Results and citation
 
-The repository includes aggregate accuracy and macro-F1, paired comparisons, pooled BCI IV 2a confusion counts, and exploratory physiology and occlusion summaries. [Result definitions](results/README.md)
+The repository includes the aggregate accuracy and macro-F1 tables, paired benchmark and calibration tests, ablation and readout comparisons, BCI IV 2a class-level summaries, encoder sensitivity and rank analyses, time-window checks, and exploratory physiology and occlusion summaries. These are aggregate exports and do not include participant EEG, model checkpoints, or fold-level predictions. [Result definitions](results/README.md)
 
 Cite the accompanying manuscript and the software version used. [Citation metadata](CITATION.cff) · [Archived ReAKT binary prototype](https://github.com/DHX-science/ReAKT/releases/tag/v0.2.0)
 
