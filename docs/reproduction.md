@@ -27,7 +27,9 @@ Commands run from the repository root. Use separate output directories for smoke
     python experiments/eegmmidb_trial/scripts/run_v34_server.py run --data-root data/eegmmidb --checkpoint-root data/eegnet_me --output-root runs/A --device cuda:0
     python experiments/eegmmidb_run/scripts/run_cross_run_v34_server.py run --data-root data/eegmmidb --checkpoint-root data/eegnet_me --output-root runs/B --device cuda:0
 
-A uses the archived SymKT decoder and the supplied 104 participant splits. B runs the complete decoder and seven neural comparators. Both require compatible source-only EEGNet checkpoints and standardizers. Start with `check --subjects S001 --fractions 0.2 --folds 0 --smoke`.
+A uses the benchmark-specific binary adapter retained with its original feature and split pipeline. B uses the public `symkt.decode` interface and runs seven neural comparators. The runners preserve their benchmark-specific data adapters and are not claimed to be interchangeable implementations. Both require compatible source-only EEGNet checkpoints and standardizers. Start with `check --subjects S001 --fractions 0.2 --folds 0 --smoke`.
+
+For setting B, the decoder returns two class scores. The runner exports the signed score `(score[class 1] - score[class 0]) / 2`, so positive values correspond to class 1, matching the binary benchmark metric convention.
 
 The A MI-only rerun is in `experiments/AC_six_backbones/train_missing.py`. Its A/C report takes the earlier participant-level summary via `--archive` and the earlier per-trial prediction export via `--prediction-archive`. Several archived A encoder and baseline training runs rely on the original result archives. The public package has the aggregate comparisons.
 
