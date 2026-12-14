@@ -1,4 +1,4 @@
-"""Summarize complete fixed-support cohorts and compare against the paper's EEGNet TASK."""
+"""Summarize complete fixed-support cohorts and compare against EEGNet-based SymKT."""
 import argparse
 import json
 from pathlib import Path
@@ -39,7 +39,7 @@ def participant(output, setting, person, entry, stamp):
     rows = []
     for (budget, method), folds in counts.items():
         pooled = sum(folds)
-        scores = metrics(pooled) if setting == "B" else np.mean([metrics(cm) for cm in folds], axis=0)
+        scores = np.mean([metrics(cm) for cm in folds], axis=0)
         rows.append(dict(subject=person, budget=budget, method=method, **dict(zip(METRICS, scores)),
                          **dict(zip(CELLS, pooled.ravel()))))
     return rows, stamp, warnings_log
