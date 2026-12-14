@@ -263,6 +263,7 @@ def execute(args,c,subjects,stamp,manifest):
 def summarize(args,c,stamp,manifest):
     import pandas as pd
     from eegmmidb_within.metrics import classification_metrics,mean_confidence_interval
+    from symkt.evaluation import fold_average
     out=Path(c['output_root']);accepted=[];rejected=[];groups={};splits={};inventory=ep.read_json(ROOT/'reference/input_manifest.json')
     smoke=manifest['identity']['smoke'];need=1 if smoke else 5;population=1 if smoke else 31
     selected_backbones=args.backbones or list(c['backbones'])
@@ -301,7 +302,7 @@ def summarize(args,c,stamp,manifest):
         if len(frames)!=need: continue
         frame=pd.concat(frames,ignore_index=True)
         if frame.trial_id.nunique()!=12*need: raise ValueError('Duplicate OOF trial')
-        metric=classification_metrics(frame.y_true.to_numpy(),frame.y_pred.to_numpy(),frame.score.to_numpy())
+        metric = fold_average(frames, classification_metrics)
         records.append(dict(method=method,subject=s,mi_fraction=f,**metric))
     rows=[]
     for method in sorted(selected_methods):
