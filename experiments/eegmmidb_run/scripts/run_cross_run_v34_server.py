@@ -1,4 +1,4 @@
-"""Cross-run EEGNet benchmark: complete V34 plus registered baselines.
+"""Cross-run EEGNet benchmark: SymKT plus registered baselines.
 
 Each episode holds out one complete MI run. ME is R03/R07/R11. Target
 support is selected only from the other two MI runs. The held-out run is
@@ -19,7 +19,8 @@ for q in (RUNTIME/'mpl',RUNTIME/'mne',RUNTIME/'numba',RUNTIME/'tmp'): q.mkdir(pa
 import pandas as pd
 import torch
 import orbit_core as core
-from eegmmidb_within import private_even_confidence_residual_v34 as v34
+from symkt import decode, extract_paired_features
+from symkt.evaluation import fold_average
 from eegmmidb_within.config import expected_subjects
 from eegmmidb_within.data import load_trials
 from eegmmidb_within.deep import ChannelStandardizer, fit_predict_deep, predict_probabilities
@@ -28,7 +29,7 @@ from eegmmidb_within.hesd import validate_eegmmidb_channel_order
 from eegmmidb_within.metrics import bh_fdr_adjust, classification_metrics, paired_wilcoxon_summary
 
 PROTOCOL='1.0.0-modern-backbones-sacre-cal-cross-run-v2'; ME_RUNS=('R03','R07','R11'); MI_RUNS=('R04','R08','R12'); FRACTIONS=(0.2,0.4,0.6,0.8,1.0)
-METHODS=('eegnet_v53_private_even_v34','eegnet_me_finetune','eegnet_me_joint','eegnet_dann','eegnet_deep_coral','eegnet_cdan','eegnet_ea','eegnet_mi_only')
+METHODS=('SymKT','eegnet_me_finetune','eegnet_me_joint','eegnet_dann','eegnet_deep_coral','eegnet_cdan','eegnet_ea','eegnet_mi_only')
 METHOD_SEED_OFFSETS={'eegnet_me_finetune':101,'eegnet_me_joint':202,'eegnet_dann':303,'eegnet_deep_coral':404,'eegnet_cdan':505,'eegnet_ea':606,'eegnet_mi_only':707}
 TOTAL_SUBJECTS=104; OUTER_FOLDS=3
 
@@ -58,6 +59,8 @@ def load_protocol(path:Path,data_root:Path)->dict[str,Any]:
  if tuple(c.get('runs',{}).get('ME',()))!=ME_RUNS or tuple(c.get('runs',{}).get('MI',()))!=MI_RUNS:raise RuntimeError('Run registry drifted')
  if int(c.get('sampling_rate'))!=160 or int(c.get('input_samples'))!=640:raise RuntimeError('Sampling protocol drifted')
  if tuple(float(x) for x in c.get('mi_fractions',()))!=FRACTIONS:raise RuntimeError('MI fractions drifted')
+ if c.get('methods') == ['eegnet_v53_private_even_v34', *METHODS[1:]]:
+  c['methods'] = list(METHODS)
  if tuple(c.get('methods',()))!=METHODS:raise RuntimeError('Method registry drifted')
  return c
 def load_reference_split(subject:str):
@@ -117,19 +120,26 @@ def run_subject(subject,config,checkpoint_root:Path,output_root:Path,fractions,f
  reference,reference_hash=load_reference_split(subject);plain_state,core_state,scaler,checkpoint_hash=load_frozen_checkpoint(checkpoint_root,subject,me.x)
  model=core.ExactEEGNetAdapter(me.x.shape[1],me.x.shape[2],me.sfreq);model.load_state_dict(core_state,strict=True);model.to(device).eval();reflect=np.asarray(core.reflection_index(),dtype=np.int64)
  if not np.array_equal(reflect[reflect],np.arange(len(reflect))):raise RuntimeError('Reflection mapping is not involutive')
- batch=int(config['batch_size']);_,source_odd,source_even=core.orbit_features(model,me.x,scaler,reflect,device,batch);_,target_odd,target_even=core.orbit_features(model,mi.x,scaler,reflect,device,batch);del model
- odd_bw=core.source_bandwidths(source_odd);even_bw=core.source_bandwidths(source_even);n_source=len(me.y)
+ def encode(x):
+  return core.transfer._extract_features(model, x, device, int(config['batch_size']))
+
+ source, source_reflected = extract_paired_features(me.x, reflect, scaler.transform, encode)
+ target, target_reflected = extract_paired_features(mi.x, reflect, scaler.transform, encode)
+ del model
  for fraction in fractions:
   for fold in folds:
    heldout=MI_RUNS[int(fold)]
    if fold_complete(output_root,subject,float(fraction),int(fold),script_hash):continue
    support,test,fit_local,val_local,counts,selection_seed,heldout_ref=reference_indices(reference,mi,int(fold),float(fraction))
    if heldout_ref!=heldout:raise RuntimeError(f'Reference held-out run mismatch: {subject} fold={fold}')
-   # V34 uses the same frozen support and never sees the held-out run.
-   combined=np.concatenate([support,test]);ko,ke=core.orbit_kernels(source_odd,source_even,target_odd[combined],target_even[combined],odd_bw,even_bw);query=np.arange(len(support),len(combined),dtype=np.int64);support_local=np.arange(len(support),dtype=np.int64);target_labels=np.concatenate([mi.y[support],np.zeros(len(test),dtype=np.int64)])
-   odd_scores=core.multitask_scores(ko,np.zeros_like(ke),n_source,me.y,target_labels,support_local,query);v34_scores,returned_odd,even_scores,meta_v34=v34.predict(ko,ke,n_source,me.y,mi.y[support],len(support),len(test))
-   if not np.allclose(odd_scores,returned_odd,rtol=1e-7,atol=1e-9):raise RuntimeError('V34 odd component diverged')
-   predictions={'eegnet_v53_private_even_v34':(np.asarray(v34_scores),{'method_role':'complete_v34','v34_metadata':meta_v34,'odd_query_scores':np.asarray(returned_odd).tolist(),'even_residual_scores':np.asarray(even_scores).tolist()})}
+   result = decode(
+       source, source_reflected, me.y,
+       target[support], target_reflected[support], mi.y[support],
+       target[test], target_reflected[test], [1, 0],
+   )
+   scores = result["scores"]
+   margin = (scores[:, 1] - scores[:, 0]) / 2
+   predictions = {"SymKT": (margin, {"method_role": "SymKT", "gate": result["gate"]})}
    x_support=mi.x[support];y_support=mi.y[support];x_test=mi.x[test]; y_test=mi.y[test]; x_fit=mi.x[support[fit_local]];y_fit=mi.y[support[fit_local]];x_val=mi.x[support[val_local]];y_val=mi.y[support[val_local]]; inner=[(fit_local,val_local)]
    seed=int(config['training_seed'])+int(subject[1:])*100000+int(fold)*1000+int(round(float(fraction)*100))
    if 'eegnet_me_finetune' in METHODS:
@@ -149,8 +159,7 @@ def collect_frames(root:Path):
   q=root/'predictions'/m
   if q.is_dir():
    for p in q.rglob('fold_*.csv'):
-    try:frames.append(pd.read_csv(p))
-    except Exception:pass
+    frames.append(pd.read_csv(p))
  return pd.concat(frames,ignore_index=True) if frames else pd.DataFrame()
 def _reference_total_rows() -> int:
  total=0
@@ -163,36 +172,44 @@ def _bootstrap_mean_ci(values:np.ndarray,seed:int=20261102,resamples:int=10000)-
  values=np.asarray(values,dtype=float); values=values[np.isfinite(values)]
  if len(values)==0:return float('nan'),float('nan')
  if len(values)==1:return float(values[0]),float(values[0])
- rng=np.random.default_rng(seed); means=np.empty(resamples,dtype=float)
- for i in range(resamples): means[i]=rng.choice(values,size=len(values),replace=True).mean()
- return float(np.quantile(means,0.025)),float(np.quantile(means,0.975))
+ draws = np.random.default_rng(seed).integers(len(values), size=(resamples, len(values)))
+ return tuple(np.quantile(values[draws].mean(axis=1), [0.025, 0.975]))
 
 def summarize(root:Path):
  df=collect_frames(root);results=root/'results';results.mkdir(parents=True,exist_ok=True);total=TOTAL_SUBJECTS*len(FRACTIONS)*OUTER_FOLDS*len(METHODS);total_rows=_reference_total_rows()
- status={'method_family':'eegnet_cross_run_full_v34_plus_baselines','methods':list(METHODS),'completed_prediction_rows':int(len(df)),'total_prediction_rows':int(total_rows),'completed_episode_outputs':int(len(df.drop_duplicates(['method','subject','mi_fraction','fold'])) if not df.empty else 0),'total_episode_outputs':int(total),'confirmatory_claims_allowed':False,'outer_unit':'held-out complete MI run'}
+ status={'method_family':'symkt_cross_run_plus_baselines','methods':list(METHODS),'completed_prediction_rows':int(len(df)),'total_prediction_rows':int(total_rows),'completed_episode_outputs':int(len(df.drop_duplicates(['method','subject','mi_fraction','fold'])) if not df.empty else 0),'total_episode_outputs':int(total),'confirmatory_claims_allowed':False,'outer_unit':'held-out complete MI run'}
  if df.empty:write_json(results/'status.json',status);print(json.dumps(status,ensure_ascii=False));return
  df.to_csv(results/'fold_metrics.csv',index=False,encoding='utf-8-sig'); rows=[]
- for (m,s,f),g in df.groupby(['method','subject','mi_fraction']):rows.append({'method':m,'subject':s,'mi_fraction':f,**classification_metrics(g.y_true.to_numpy(),g.y_pred.to_numpy(),g.score.to_numpy())})
+ for (method, subject, fraction), group in df.groupby(['method', 'subject', 'mi_fraction']):
+  if set(group.fold) != set(range(OUTER_FOLDS)):
+   continue
+  if group.trial_id.duplicated().any():
+   raise ValueError(f"Duplicate held-out trial for {subject}, {method}, {fraction}")
+  metrics = fold_average([frame for _, frame in group.groupby('fold')], classification_metrics)
+  rows.append(dict(method=method, subject=subject, mi_fraction=fraction, **metrics))
+ if not rows:
+  write_json(results/'status.json', status)
+  return
  sub=pd.DataFrame(rows);sub.to_csv(results/'subject_metrics.csv',index=False,encoding='utf-8-sig');run_summary=df.groupby(['method','mi_fraction','heldout_run'],as_index=False).agg(accuracy=('y_pred',lambda x:float(np.mean(x==df.loc[x.index,'y_true']))),n_trials=('y_true','size'));run_summary.to_csv(results/'run_summary.csv',index=False,encoding='utf-8-sig');summary=sub.groupby(['method','mi_fraction'],as_index=False)[['accuracy','balanced_accuracy','macro_f1','kappa','roc_auc']].agg(['mean','std']);summary.columns=['_'.join(c).strip('_') if isinstance(c,tuple) else c for c in summary.columns];summary.to_csv(results/'group_summary.csv',index=False,encoding='utf-8-sig')
  paired=[]
  for fraction in FRACTIONS:
   pivot=sub[sub['mi_fraction'].astype(float)==float(fraction)].pivot(index='subject',columns='method',values='accuracy')
-  if 'eegnet_v53_private_even_v34' not in pivot.columns: continue
+  if 'SymKT' not in pivot.columns: continue
   pending=[]
   for method in METHODS:
-   if method=='eegnet_v53_private_even_v34' or method not in pivot.columns: continue
-   pair=pivot[['eegnet_v53_private_even_v34',method]].dropna()
+   if method=='SymKT' or method not in pivot.columns: continue
+   pair=pivot[['SymKT',method]].dropna()
    if len(pair)<2: continue
-   v34=pair['eegnet_v53_private_even_v34'].to_numpy(dtype=float); other=pair[method].to_numpy(dtype=float); diff=other-v34
-   test=paired_wilcoxon_summary(other,v34)
-   low,high=_bootstrap_mean_ci(diff,seed=20261102+int(round(float(fraction)*1000))+METHOD_SEED_OFFSETS.get(method,0))
-   pending.append({'mi_fraction':float(fraction),'baseline':'eegnet_v53_private_even_v34','method':method,'n_subjects':int(len(diff)),'mean_accuracy_difference':float(diff.mean()),'median_accuracy_difference':float(np.median(diff)),'bootstrap_ci95_low':low,'bootstrap_ci95_high':high,'win_rate':float(np.mean(diff>0)),'p_raw':float(test['p_raw']),'wilcoxon_statistic':float(test['wilcoxon_statistic']),'rank_biserial':float(test['rank_biserial'])})
+   symkt=pair['SymKT'].to_numpy(dtype=float); other=pair[method].to_numpy(dtype=float); diff=np.round(100 * (symkt - other), 10)
+   test=paired_wilcoxon_summary(diff,np.zeros_like(diff))
+   low,high=_bootstrap_mean_ci(diff,seed=6101)
+   pending.append({'mi_fraction':float(fraction),'reference':'SymKT','baseline':method,'n_subjects':int(len(diff)),'mean_pp':float(diff.mean()),'median_pp':float(np.median(diff)),'bootstrap_ci95_low':low,'bootstrap_ci95_high':high,'win_rate':float(np.mean(diff>0)),'p_raw':float(test['p_raw']),'wilcoxon_statistic':float(test['wilcoxon_statistic']),'rank_biserial':float(test['rank_biserial'])})
   paired.extend(pending)
  if paired:
   adjusted=bh_fdr_adjust(np.asarray([x['p_raw'] for x in paired],dtype=float))
-  for row,p in zip(paired,adjusted): row['q_bh_fdr_global']=float(p)
-  pd.DataFrame(paired).sort_values(['mi_fraction','method']).to_csv(results/'paired_vs_v34.csv',index=False,encoding='utf-8-sig')
- status['group_summary']=summary.to_dict(orient='records');status['paired_comparison']='paired_vs_v34.csv';write_json(results/'status.json',status);print(json.dumps(status,ensure_ascii=False),flush=True)
+  for row,p in zip(paired,adjusted): row['q_bh_neural_only']=float(p)
+  pd.DataFrame(paired).sort_values(['mi_fraction','baseline']).to_csv(results/'paired_vs_symkt.csv',index=False,encoding='utf-8-sig')
+ status['group_summary']=summary.to_dict(orient='records');status['paired_comparison']='paired_vs_symkt.csv';write_json(results/'status.json',status);print(json.dumps(status,ensure_ascii=False),flush=True)
 def check(args,config,subjects,fractions,folds):
  for s in subjects:
   me=load_trials(config,s,'ME');mi=load_trials(config,s,'MI');validate_eegmmidb_channel_order(me.ch_names);validate_eegmmidb_channel_order(mi.ch_names);ref,_=load_reference_split(s);_,core_state,scaler,h=load_frozen_checkpoint(args.checkpoint_root,s,me.x)
@@ -213,7 +230,7 @@ def main():
  if not set(folds)<=set(range(OUTER_FOLDS)):raise ValueError('folds must be 0,1,2')
  if a.smoke:subs,frac,folds=subs[:1],frac[:1],folds[:1]
  if not subs:raise RuntimeError('No subjects assigned to this shard')
- sh=sha256_file(Path(__file__));print(json.dumps({'action':a.action,'protocol_version':c['protocol_version'],'method_family':'eegnet_cross_run_full_v34_plus_baselines','device':a.device,'subjects':len(subs),'fractions':frac,'heldout_runs':[MI_RUNS[i] for i in folds],'methods':METHODS,'shard':f'{a.shard_index}/{a.shard_count}','total_episode_outputs':len(subs)*len(frac)*len(folds)*len(METHODS),'confirmatory_claims_allowed':False},ensure_ascii=False),flush=True)
+ sh=sha256_file(Path(__file__));print(json.dumps({'action':a.action,'protocol_version':c['protocol_version'],'method_family':'symkt_cross_run_plus_baselines','device':a.device,'subjects':len(subs),'fractions':frac,'heldout_runs':[MI_RUNS[i] for i in folds],'methods':METHODS,'shard':f'{a.shard_index}/{a.shard_count}','total_episode_outputs':len(subs)*len(frac)*len(folds)*len(METHODS),'confirmatory_claims_allowed':False},ensure_ascii=False),flush=True)
  if a.action=='check':check(a,c,subs,frac,folds);return 0
  if not a.smoke and (not torch.cuda.is_available() or not a.device.startswith('cuda:')):raise RuntimeError('Formal run requires explicit CUDA device')
  dev=torch.device(a.device)
