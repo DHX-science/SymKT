@@ -1,28 +1,8 @@
-"""Confidence-conditioned private-even residual transfer (development V34).
+"""Binary SymKT adapter for the original experiment files.
 
-The shared reflection-odd predictor is frozen.  The private-even block is
-used only as a residual correction when the frozen odd score is in a narrow
-low-confidence region.  The threshold is obtained from labelled MI support
-only, using balanced leave-two-out odd predictions; the outer query is never
-used to fit or select the correction.
-
-For the current binary EEGNet protocol this is the signed-score
-specialisation of a multiclass rule: compute the shared class-margin, estimate
-the private residual vector from support data, and release that residual only
-when the shared margin is small.  The binary path is kept algebraically tied
-to the existing V23 residual posterior so the comparison isolates the new
-confidence-conditioned release rule.
-
-The gate constants are frozen before the confirmation run.  The gate is
-quantile-matched between the balanced leave-two-out inner scores and the
-full-support fit: the percentile of the inner threshold is applied to the
-full-support score distribution before it is used on outer queries.
-
-    threshold = 0.25 * median(|odd_inner_score|)
-    corrected_score = odd_score + even_residual * I(|odd_score| <= threshold)
-
-This module is an exploratory candidate, not evidence of superiority until
-the complete subject-level paired analysis is finished.
+The inner cutoff is 0.25 times the median absolute held-out score.
+Its empirical percentile selects the final threshold on full-fit support
+margins. Query scores enter only the final application of the gate.
 """
 from __future__ import annotations
 
