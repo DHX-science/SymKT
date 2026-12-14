@@ -4,7 +4,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.stats import wilcoxon, false_discovery_control
+from scipy.stats import false_discovery_control
+from symkt.evaluation import signed_rank_p
 from sklearn.metrics import confusion_matrix, f1_score
 
 from eegmmidb_within.backbone_choice import NAMES
@@ -70,8 +71,8 @@ def report(root,setting,backbone="eegnet"):
                 continue
             delta=np.round((acc.task-acc[method]).to_numpy()*100,10)
             ci=np.quantile(delta[draws].mean(1),[.025,.975])
-            p=wilcoxon(delta,alternative="two-sided").pvalue if np.any(delta) else 1.
-            tests.append(dict(budget=budget,baseline=method,family="classical" if method in CLASSIC else "neural",
+            p=signed_rank_p(delta)
+            tests.append(dict(budget=budget,baseline=method,family="additional" if method in CLASSIC and method != "fbcsp_lda" else "benchmark",
                           mean_pp=delta.mean(),ci_low=ci[0],ci_high=ci[1],p=p,n=len(delta)))
     stats=pd.DataFrame(tests)
     stats["q"]=stats.groupby("family")["p"].transform(lambda v:false_discovery_control(v,method="bh"))
