@@ -1,12 +1,11 @@
 """Summarize paired 20% ablations and verify full protocol coverage."""
 from pathlib import Path
-from itertools import product
 import argparse
 import json
 
 import numpy as np
 import pandas as pd
-from scipy.stats import rankdata, wilcoxon
+from symkt.evaluation import signed_rank_p
 
 
 SETTINGS = {
@@ -33,18 +32,9 @@ MAPS = {
 CONTROLS = COMPONENTS | {key: value[1] for key, value in MAPS.items()}
 
 
-def paired(reference, control):
-    delta = np.round(np.asarray(reference) - np.asarray(control), 12)
-    nonzero = delta[delta != 0]
-    if not len(nonzero):
-        p = 1.0
-    elif len(nonzero) <= 12:
-        ranks = rankdata(np.abs(nonzero))
-        observed = abs(ranks @ np.sign(nonzero))
-        signs = np.array(list(product((-1, 1), repeat=len(nonzero))))
-        p = float(np.mean(np.abs(signs @ ranks) >= observed))
-    else:
-        p = float(wilcoxon(nonzero, method="asymptotic", alternative="two-sided").pvalue)
+def paired(reference, control, digits=12):
+    delta = np.round(np.asarray(reference) - np.asarray(control), digits)
+    p = signed_rank_p(delta)
     indices = np.random.default_rng(6101).integers(0, len(delta), size=(10000, len(delta)))
     low, high = np.percentile(delta[indices].mean(axis=1), [2.5, 97.5])
     return dict(n=len(delta), reference_mean=np.mean(reference), control_mean=np.mean(control),
@@ -73,7 +63,7 @@ def archived_results(readout, mapping):
         stats = paired(ref, alt)
         assert np.isclose(stats["delta_pp"], test.mean_difference_pp)
         stats.update(p=test.p, q=test.q, ci_low=test.ci_low, ci_high=test.ci_high,
-                     family="Archived repeated-support readouts (35 tests)")
+                     family=35)
         rows.append(dict(setting="eegmmidb_trial", control=method, **stats))
         individual.extend(dict(setting="eegmmidb_trial", subject=s, control=method,
                                reference_pp=ref[s], control_pp=alt[s]) for s in ref.index)
@@ -84,7 +74,7 @@ def archived_results(readout, mapping):
         stats = paired(ref, alt)
         assert np.isclose(stats["delta_pp"], test.mean_difference_pp)
         stats.update(p=test.p, q=test.q_bh_4, ci_low=test.ci_low_pp, ci_high=test.ci_high_pp,
-                     family="Archived fixed-support mapping (4 tests)")
+                     family=4)
         rows.append(dict(setting="eegmmidb_trial", control=method, **stats))
         individual.extend(dict(setting="eegmmidb_trial", subject=s, control=method,
                                reference_pp=ref[s], control_pp=alt[s]) for s in ref.index)
@@ -119,8 +109,6 @@ def replay_results(setting, records):
             ref = "structured_shared" if method in MAPS else "reakt_complete"
             def score(name):
                 correct = [np.asarray(f["predictions"][name]) == f["truth"] for f in folds]
-                if setting == "eegmmidb_run":
-                    return 100 * np.concatenate(correct).mean()
                 return 100 * np.mean([v.mean() for v in correct])
             individual.append(dict(setting=setting, subject=record["subject"], control=method,
                                    reference_pp=score(ref), control_pp=score(method)))
@@ -168,7 +156,7 @@ def main():
     if not args.partial:
         assert len(new) == 48
         for row, q in zip(new, bh([entry["p"] for entry in new])):
-            row.update(q=q, family="New cross-protocol ablations (48 tests)")
+            row.update(q=q, family=48)
         frame = pd.DataFrame([*historical, *new])
         frame.to_csv(args.analysis / "paired_ablation.csv", index=False)
         pd.DataFrame(subjects).to_csv(args.analysis / "participant_ablation.csv", index=False)
